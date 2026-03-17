@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cybersecurity Projects — Password Hashing & Network Traffic</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    background: #0d0d0d;
+    color: #e0e0e0;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 500;
+    color: #ffffff;
+    margin-bottom: 0.25rem;
+  }
+  .subtitle { font-size: 12px; color: #555; margin-bottom: 1.5rem; }
+  .tabs { display: flex; gap: 0; border-bottom: 0.5px solid #2a2a2a; margin-bottom: 1.5rem; }
+  .tab {
+    padding: 10px 20px; font-size: 13px; font-family: 'Courier New', monospace;
+    cursor: pointer; border: none; background: transparent; color: #666;
+    border-bottom: 2px solid transparent; transition: all 0.15s;
+  }
+  .tab.active { color: #e0e0e0; border-bottom: 2px solid #e0e0e0; }
+  .tab:hover:not(.active) { color: #aaa; }
+  .panel { display: none; } .panel.active { display: block; }
+  .section-label {
+    font-size: 11px; letter-spacing: 0.08em; color: #555;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  input[type="text"], input[type="password"]
+   {
+    width: 100%; background: #1a1a1a; border: 0.5px solid #2a2a2a;
+    color: #e0e0e0; padding: 8px 12px; font-family: 'Courier New', monospace;
+    font-size: 13px; border-radius: 6px; outline: none;
+  }
+  input:focus { border-color: #444; }
+  .strength-bar-wrap { height: 6px; background: #1a1a1a; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .strength-bar { height: 6px; border-radius: 3px; transition: width 0.3s, background 0.3s; }
+  .metric-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: #1a1a1a; border-radius: 6px; padding: 12px 14px; }
+  .metric-val { font-size: 22px; font-weight: 500; color: #ffffff; font-family: 'Courier New', monospace; }
+  .metric-lbl { font-size: 11px; color: #555; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .hash-row { display: grid; grid-template-columns: 80px 1fr; gap: 12px; align-items: start; margin-bottom: 10px; }
+  .hash-name { font-size: 12px; color: #666; padding-top: 8px; font-family: 'Courier New', monospace; }
+  .hash-val {
+    font-size: 11px; font-family: 'Courier New', monospace;
+    background: #1a1a1a; border: 0.5px solid #2a2a2a; border-radius: 6px;
+    padding: 8px 10px; word-break: break-all; color: #e0e0e0; min-height: 34px; line-height: 1.5;
+  }
+  .copy-btn {
+    font-size: 10px; padding: 2px 8px; background: transparent;
+    border: 0.5px solid #2a2a2a; border-radius: 6px; cursor: pointer;
+    color: #555; font-family: 'Courier New', monospace;
+  }
+  .copy-btn:hover { border-color: #444; color: #aaa; }
+  .capture-btn {
+    padding: 8px 18px; font-size: 13px; font-family: 'Courier New', monospace;
+    cursor: pointer; border: 0.5px solid #2a2a2a; border-radius: 6px;
+    background: transparent; color: #e0e0e0;
+  }
+  .capture-btn:hover { background: #1a1a1a; }
+  .capture-btn.running { border-color: #639922; color: #639922; }
+  .alert-box { border: 0.5px solid #2a2a2a; border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: 12px; font-family: 'Courier New', monospace; }
+  .alert-warn { border-color: #EF9F27; background: #1a1200; color: #EF9F27; }
+  .alert-ok { border-color: #639922; background: #0d1a00; color: #639922; }
+  .pkt-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: 'Courier New', monospace; }
+  .pkt-table th {
+    text-align: left; padding: 6px 8px; color: #555; font-weight: 500; font-size: 11px;
+    border-bottom: 0.5px solid #2a2a2a; text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .pkt-table td { padding: 6px 8px; color: #999; border-bottom: 0.5px solid #1a1a1a; }
+  .pkt-table tr:last-child td { border: none; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-family: 'Courier New', monospace; }
+  .badge-tcp  { background: #0C447C; color: #B5D4F4; }
+  .badge-udp  { background: #27500A; color: #C0DD97; }
+  .badge-http { background: #633806; color: #FAC775; }
+  .badge-icmp { background: #72243E; color: #F4C0D1; }
+  .badge-sus  { background: #791F1F; color: #F7C1C1; }
+  .badge-ok   { background: #27500A; color: #C0DD97; }
+  .divider { border: none; border-top: 0.5px solid #2a2a2a; margin: 1.5rem 0; }
+</style>
+</head>
+<body>
+ 
+<h1>[ cybersec toolkit ]</h1>
+<p class="subtitle">project 7: password hashing &amp; analysis &nbsp;|&nbsp; project 8: network traffic monitor</p>
+ 
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('hash', this)">[ project 7 ] password hashing</button>
+  <button class="tab" onclick="switchTab('traffic', this)">[ project 8 ] network traffic</button>
+</div>
+ 
+<!-- PROJECT 7 -->
+<div id="panel-hash" class="panel active">
+  <div style="margin-bottom:1.5rem">
+    <div class="section-label">input password</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="text" id="pw-input" placeholder="enter password to analyze..." oninput="analyzePassword()" />
+      <button class="copy-btn" onclick="toggleVisibility()">show/hide</button>
+    </div>
+    <div class="strength-bar-wrap">
+      <div class="strength-bar" id="strength-bar" style="width:0%;background:#E24B4A"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:4px">
+      <span style="font-size:11px;color:#555" id="strength-label">strength: —</span>
+      <span style="font-size:11px;color:#555" id="entropy-label">entropy: —</span>
+    </div>
+  </div>
+ 
+  <div class="metric-row">
+    <div class="metric"><div class="metric-val" id="m-len">—</div><div class="metric-lbl">length</div></div>
+    <div class="metric"><div class="metric-val" id="m-charset">—</div><div class="metric-lbl">charset size</div></div>
+    <div class="metric"><div class="metric-val" id="m-crack">—</div><div class="metric-lbl">crack time est.</div></div>
+  </div>
+ 
+  <div class="section-label" style="margin-bottom:12px">hash outputs</div>
+  <div class="hash-row"><span class="hash-name">MD5</span><div><div class="hash-val" id="h-md5">—</div><div style="display:flex;justify-content:flex-end;margin-top:3px"><button class="copy-btn" onclick="copyHash('h-md5')">copy</button></div></div></div>
+  <div class="hash-row"><span class="hash-name">SHA-1</span><div><div class="hash-val" id="h-sha1">—</div><div style="display:flex;justify-content:flex-end;margin-top:3px"><button class="copy-btn" onclick="copyHash('h-sha1')">copy</button></div></div></div>
+  <div class="hash-row"><span class="hash-name">SHA-256</span><div><div class="hash-val" id="h-sha256">—</div><div style="display:flex;justify-content:flex-end;margin-top:3px"><button class="copy-btn" onclick="copyHash('h-sha256')">copy</button></div></div></div>
+ 
+  <div id="pw-alert" style="margin-top:1rem"></div>
+ 
+  <hr class="divider">
+ 
+  <div class="section-label" style="margin-bottom:10px">brute-force simulation (4-char simple password)</div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+    <button class="capture-btn" id="bf-btn" onclick="startBruteForce()">run simulation</button>
+    <span style="font-size:12px;color:#555" id="bf-status">idle</span>
+  </div>
+  <div style="height:6px;background:#1a1a1a;border-radius:3px;overflow:hidden;margin-bottom:8px">
+    <div id="bf-bar" style="height:6px;background:#639922;border-radius:3px;width:0%;transition:width 0.1s"></div>
+  </div>
+  <div class="hash-val" id="bf-output" style="min-height:24px;font-size:11px">—</div>
+</div>
+ 
+<!-- PROJECT 8 -->
+<div id="panel-traffic" class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem">
+    <div>
+      <div style="font-size:14px;font-weight:500;color:#fff">packet capture monitor</div>
+      <div style="font-size:11px;color:#555;margin-top:2px">simulated interface: eth0</div>
+    </div>
+    <button class="capture-btn" id="cap-btn" onclick="toggleCapture()">start capture</button>
+  </div>
+ 
+  <div class="metric-row">
+    <div class="metric"><div class="metric-val" id="t-pkts">0</div><div class="metric-lbl">packets</div></div>
+    <div class="metric"><div class="metric-val" id="t-bytes">0 KB</div><div class="metric-lbl">data volume</div></div>
+    <div class="metric"><div class="metric-val" id="t-alerts">0</div><div class="metric-lbl">anomalies</div></div>
+  </div>
+ 
+  <div style="margin-bottom:1.5rem">
+    <div class="section-label" style="margin-bottom:10px">protocol distribution</div>
+    <div style="display:flex;gap:12px;margin-bottom:6px;flex-wrap:wrap">
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:#999"><span style="width:10px;height:10px;border-radius:2px;background:#378ADD"></span>TCP <span id="l-tcp">0%</span></span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:#999"><span style="width:10px;height:10px;border-radius:2px;background:#639922"></span>UDP <span id="l-udp">0%</span></span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:#999"><span style="width:10px;height:10px;border-radius:2px;background:#BA7517"></span>HTTP <span id="l-http">0%</span></span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:#999"><span style="width:10px;height:10px;border-radius:2px;background:#D4537E"></span>ICMP <span id="l-icmp">0%</span></span>
+    </div>
+    <div style="position:relative;width:100%;height:160px"><canvas id="traffic-chart"></canvas></div>
+  </div>
+ 
+  <div class="section-label" style="margin-bottom:8px">live packet log</div>
+  <div style="overflow:auto;max-height:220px;border:0.5px solid #2a2a2a;border-radius:6px">
+    <table class="pkt-table">
+      <thead><tr><th>#</th><th>time</th><th>src ip</th><th>dst ip</th><th>proto</th><th>size</th><th>status</th></tr></thead>
+      <tbody id="pkt-log"></tbody>
+    </table>
+  </div>
+  <div id="anomaly-box" style="margin-top:1rem"></div>
+</div>
+ 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function switchTab(t, el) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + t).classList.add('active');
+}
+ 
+function toggleVisibility() {
+  const el = document.getElementById('pw-input');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+ 
+async function sha256(msg) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sha1(msg) {
+  const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(msg));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function md5sim(s) {
+  let h = 0x67452301 ^ s.length;
+  for (let i = 0; i < s.length; i++) h = (h ^ (s.charCodeAt(i) * 0x9e3779b9 + h * 31)) >>> 0;
+  let h2 = 0xEFCDAB89;
+  for (let i = s.length - 1; i >= 0; i--) h2 = (h2 ^ (s.charCodeAt(i) * 0x6c62272e + h2 * 37)) >>> 0;
+  const toHex = n => (n >>> 0).toString(16).padStart(8, '0');
+  const a=(h*0x12345678)>>>0,b=(h2*0x87654321)>>>0,c=(h^h2*0xABCDEF01)>>>0,d=(h2^h*0xFEDCBA09)>>>0;
+  return toHex(a)+toHex(b)+toHex(c)+toHex(d);
+}
+ 
+function calcEntropy(pw) {
+  let cs = 0;
+  if (/[a-z]/.test(pw)) cs += 26;
+  if (/[A-Z]/.test(pw)) cs += 26;
+  if (/[0-9]/.test(pw)) cs += 10;
+  if (/[^a-zA-Z0-9]/.test(pw)) cs += 32;
+  return cs ? (pw.length * Math.log2(cs)).toFixed(1) : 0;
+}
+function crackTime(entropy) {
+  const sec = Math.pow(2, entropy) / 1e9;
+  if (sec < 60) return sec.toFixed(1) + 's';
+  if (sec < 3600) return (sec / 60).toFixed(1) + 'min';
+  if (sec < 86400) return (sec / 3600).toFixed(1) + 'hr';
+  if (sec < 31536000) return (sec / 86400).toFixed(0) + 'd';
+  if (sec < 31536000 * 1000) return (sec / 31536000).toFixed(0) + 'yr';
+  return '>1000yr';
+}
+function getCharset(pw) {
+  let cs = 0;
+  if (/[a-z]/.test(pw)) cs += 26;
+  if (/[A-Z]/.test(pw)) cs += 26;
+  if (/[0-9]/.test(pw)) cs += 10;
+  if (/[^a-zA-Z0-9]/.test(pw)) cs += 32;
+  return cs;
+}
+ 
+async function analyzePassword() {
+  const pw = document.getElementById('pw-input').value;
+  if (!pw) {
+    ['h-md5','h-sha1','h-sha256'].forEach(id => document.getElementById(id).textContent = '—');
+    ['m-len','m-charset','m-crack'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('strength-bar').style.width = '0%';
+    document.getElementById('strength-label').textContent = 'strength: —';
+    document.getElementById('entropy-label').textContent = 'entropy: —';
+    document.getElementById('pw-alert').innerHTML = '';
+    return;
+  }
+  document.getElementById('h-md5').textContent = md5sim(pw) + ' (simulated)';
+  const [s1, s256] = await Promise.all([sha1(pw), sha256(pw)]);
+  document.getElementById('h-sha1').textContent = s1;
+  document.getElementById('h-sha256').textContent = s256;
+  const len = pw.length, cs = getCharset(pw), ent = parseFloat(calcEntropy(pw));
+  document.getElementById('m-len').textContent = len;
+  document.getElementById('m-charset').textContent = cs;
+  document.getElementById('m-crack').textContent = crackTime(ent);
+  document.getElementById('entropy-label').textContent = 'entropy: ' + ent + ' bits';
+  let pct = Math.min(100, ent / 128 * 100), col = '#E24B4A', label = 'very weak';
+  if (ent > 28) { col = '#EF9F27'; label = 'weak'; }
+  if (ent > 40) { col = '#BA7517'; label = 'fair'; }
+  if (ent > 60) { col = '#639922'; label = 'strong'; }
+  if (ent > 80) { col = '#1D9E75'; label = 'very strong'; }
+  document.getElementById('strength-bar').style.width = pct + '%';
+  document.getElementById('strength-bar').style.background = col;
+  document.getElementById('strength-label').textContent = 'strength: ' + label;
+  const common = ['password','123456','qwerty','letmein','admin','welcome'];
+  if (common.includes(pw.toLowerCase())) {
+    document.getElementById('pw-alert').innerHTML = '<div class="alert-box alert-warn">⚠ this password appears in common breach databases — avoid using it</div>';
+  } else if (ent > 60) {
+    document.getElementById('pw-alert').innerHTML = '<div class="alert-box alert-ok">✓ good entropy — recommended to add a salt before storing</div>';
+  } else {
+    document.getElementById('pw-alert').innerHTML = '';
+  }
+}
+ 
+function copyHash(id) {
+  const t = document.getElementById(id).textContent;
+  if (t !== '—') navigator.clipboard.writeText(t).catch(() => {});
+}
+ 
+let bfRunning = false;
+async function startBruteForce() {
+  if (bfRunning) return;
+  bfRunning = true;
+  document.getElementById('bf-btn').textContent = 'running...';
+  document.getElementById('bf-btn').classList.add('running');
+  const target = 'ab9c', charset = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const total = charset.length ** 4;
+  let found = false, attempts = 0;
+  document.getElementById('bf-output').textContent = 'searching...';
+  for (let i = 0; i < charset.length && !found; i++) {
+    for (let j = 0; j < charset.length && !found; j++) {
+      for (let k = 0; k < charset.length && !found; k++) {
+        for (let l = 0; l < charset.length && !found; l++) {
+          const guess = charset[i]+charset[j]+charset[k]+charset[l];
+          attempts++;
+          if (attempts % 5000 === 0) {
+            document.getElementById('bf-bar').style.width = (attempts / total * 100).toFixed(1) + '%';
+            document.getElementById('bf-status').textContent = 'tried ' + attempts.toLocaleString() + ' combos';
+            document.getElementById('bf-output').textContent = 'current: ' + guess;
+            await new Promise(r => setTimeout(r, 0));
+          }
+          if (guess === target) {
+            found = true;
+            document.getElementById('bf-bar').style.width = '100%';
+            document.getElementById('bf-output').textContent = 'found: "' + target + '" in ' + attempts.toLocaleString() + ' attempts — took ~' + ((attempts / 1e9) * 1000).toFixed(3) + 'ms at 10⁹ ops/sec';
+            document.getElementById('bf-status').textContent = 'complete';
+          }
+        }
+      }
+    }
+  }
+  bfRunning = false;
+  document.getElementById('bf-btn').textContent = 'run simulation';
+  document.getElementById('bf-btn').classList.remove('running');
+}
+ 
+let capRunning = false, capInterval = null, pkts = 0, bytes = 0, anomalies = 0;
+let proto = { TCP: 0, UDP: 0, HTTP: 0, ICMP: 0 };
+let trafficChart = null;
+const chartLabels = [], chartData = [];
+let pktCount = 0;
+ 
+function initChart() {
+  if (trafficChart) return;
+  trafficChart = new Chart(document.getElementById('traffic-chart'), {
+    type: 'line',
+    data: { labels: chartLabels, datasets: [{ label: 'pkts/s', data: chartData, borderColor: '#378ADD', backgroundColor: 'rgba(55,138,221,0.08)', borderWidth: 1.5, pointRadius: 0, tension: 0.4, fill: true }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: true, ticks: { font: { size: 10 }, color: '#555' }, grid: { color: 'rgba(128,128,128,0.1)' } } }, animation: { duration: 0 } }
+  });
+}
+ 
+const ips = ['192.168.1.', '10.0.0.', '172.16.0.', '8.8.8.', '1.1.1.'];
+const protos = ['TCP', 'UDP', 'HTTP', 'ICMP'];
+ 
+function genPacket() {
+  const pr = protos[Math.floor(Math.random() * protos.length)];
+  const src = ips[Math.floor(Math.random() * ips.length)] + (Math.floor(Math.random() * 254) + 1);
+  const dst = ips[Math.floor(Math.random() * ips.length)] + (Math.floor(Math.random() * 254) + 1);
+  const size = Math.floor(Math.random() * 1400) + 64;
+  return { pr, src, dst, size, isSus: Math.random() < 0.05 };
+}
+ 
+function toggleCapture() {
+  if (!capRunning) {
+    capRunning = true;
+    initChart();
+    document.getElementById('cap-btn').textContent = 'stop capture';
+    document.getElementById('cap-btn').classList.add('running');
+    capInterval = setInterval(() => {
+      const batch = Math.floor(Math.random() * 8) + 3;
+      for (let i = 0; i < batch; i++) {
+        const p = genPacket();
+        pktCount++; pkts++; bytes += p.size;
+        proto[p.pr]++;
+        if (p.isSus) anomalies++;
+        addPacketRow(p);
+      }
+      document.getElementById('t-pkts').textContent = pkts;
+      document.getElementById('t-bytes').textContent = (bytes / 1024).toFixed(1) + ' KB';
+      document.getElementById('t-alerts').textContent = anomalies;
+      const total = Object.values(proto).reduce((a, b) => a + b, 0);
+      ['TCP','UDP','HTTP','ICMP'].forEach(pr => {
+        document.getElementById('l-' + pr.toLowerCase()).textContent = total ? Math.round(proto[pr] / total * 100) + '%' : '0%';
+      });
+      const t = new Date().toLocaleTimeString('en', { hour12: false });
+      chartLabels.push(t); chartData.push(batch);
+      if (chartLabels.length > 20) { chartLabels.shift(); chartData.shift(); }
+      trafficChart.update();
+      if (anomalies > 0) {
+        document.getElementById('anomaly-box').innerHTML = '<div class="alert-box alert-warn">⚠ ' + anomalies + ' suspicious packets detected — possible port scan or unusual payload size</div>';
+      }
+    }, 800);
+  } else {
+    capRunning = false;
+    clearInterval(capInterval);
+    document.getElementById('cap-btn').textContent = 'start capture';
+    document.getElementById('cap-btn').classList.remove('running');
+    if (pkts > 0) {
+      document.getElementById('anomaly-box').innerHTML = '<div class="alert-box alert-ok">✓ capture stopped — ' + pkts + ' packets logged, ' + anomalies + ' anomalies flagged</div>';
+    }
+  }
+}
+ 
+function addPacketRow(p) {
+  const tbody = document.getElementById('pkt-log');
+  const tr = document.createElement('tr');
+  const t = new Date().toLocaleTimeString('en', { hour12: false });
+  tr.innerHTML = `<td>${pktCount}</td><td>${t}</td><td>${p.src}</td><td>${p.dst}</td><td><span class="badge badge-${p.pr.toLowerCase()}">${p.pr}</span></td><td>${p.size}B</td><td>${p.isSus ? '<span class="badge badge-sus">suspicious</span>' : '<span class="badge badge-ok">ok</span>'}</td>`;
+  tbody.prepend(tr);
+  const rows = tbody.querySelectorAll('tr');
+  if (rows.length > 50) rows[rows.length - 1].remove();
+}
+</script>
+</body>
+</html>
